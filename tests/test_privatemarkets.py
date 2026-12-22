@@ -5,18 +5,12 @@ import pytest
 from portfolio_performance import private as pe
 from portfolio_performance import privatemarkets as pm
 
-from conftest import synthetic_monthly, synthetic_panel
 
 
 @pytest.fixture(scope="module")
-def program():
-    monthly = synthetic_monthly(start="2018-01-31", months=110)
-    panel = synthetic_panel()
-    latest = panel[panel["quarter"] == panel["quarter"].max()]
-    # Six made-up peers around each fund, so every vintage has enough to rank.
-    peers = pd.concat([pd.DataFrame({"vintage": latest["initial_date"].dt.year, "irr": latest["irr"] * k, "tvpi": latest["multiple"] * k,
-                                     "sold": False}) for k in (0.7, 0.85, 0.95, 1.05, 1.15, 1.3)], ignore_index=True)
-    return pm.analyze(panel, peers, monthly["ACWI"], monthly["^SP500TR"])
+def program(review):
+    """The private equity program in the sample: WSIB's reports and Oregon's peers."""
+    return review.program
 
 
 def test_index_levels_rebuild_the_index():
@@ -26,8 +20,9 @@ def test_index_levels_rebuild_the_index():
     assert levels.loc["2023-12-31"] == 1.0
 
 
-def test_horizons_cover_one_three_and_five_years_and_the_whole_period(program):
-    assert list(program.horizons.index) == ["1 year", "3 years", "5 years", "Whole period"]
+def test_horizons_cover_one_and_three_years_and_the_whole_period(program):
+    # Fourteen reports, March 2023 to June 2026: no five-year window yet.
+    assert list(program.horizons.index) == ["1 year", "3 years", "Whole period"]
     assert (program.horizons["ks_pme"] > 0).all()
 
 
@@ -118,9 +113,10 @@ def test_renamed_funds_are_linked():
     assert not flows["wound_up"].any()
 
 
-def test_dimson_beta_of_a_lagged_copy():
-    rng = np.random.default_rng(0)
-    m = pd.Series(rng.normal(0.02, 0.08, 40), index=pd.date_range("2016-03-31", periods=40, freq="QE"))
+def test_dimson_beta_of_a_lagged_copy(sample):
+    # A series built as 0.3 times the ACWI's quarterly return plus 0.4 times
+    # the quarter before's has those two betas exactly.
+    m = pm.index_levels(sample.index_monthly["ACWI"]).pct_change().dropna()
     p = 0.3 * m + 0.4 * m.shift(1)
     out = pm.dimson_beta(p.dropna(), m)
     assert out["beta_now"] == pytest.approx(0.3, abs=1e-9)

@@ -3,32 +3,36 @@
 The parsers are pure: they take text or a file and return tables. data/sample
 holds everything a run needs, already parsed, so `--sample` works offline:
 
-    monthly_returns.csv   total returns by month from Yahoo Finance adjusted closes
-    fx_monthly.csv        ECB reference rate, US dollars per euro, at each month end
-    rates_monthly.csv     ECB deposit facility rate and US 3-month T-bill rate, percent
-    wsib_panel.csv        every fund in every WSIB quarterly private equity report
-    wsib_totals.csv       each WSIB report's total line, with the program's since-inception IRR
-    peers.csv             Oregon's private equity funds, for quartiles by vintage
+    ctf_allocation.csv      market value and weight of each asset class, each quarter
+    ctf_returns.csv         page 5 of each quarterly report: returns of the fund,
+                            each asset class and their benchmarks
+    ctf_managers.csv        page 6: returns of each public equity manager
+    ctf_manager_values.csv  page 7: market value of each public equity manager
+    ctf_unfunded.csv        unfunded commitments of each private market class
+    ctf_monthly.csv         market value of each defined benefit plan at each month end
+    policy_targets.csv      the CTF's target for each asset class and when it took effect
+    daily_returns.csv       daily total returns of the index funds in the daily estimate
+    monthly_returns.csv     monthly total returns of the MSCI ACWI ETF and the S&P 500
+    wsib_panel.csv          every fund in every WSIB private equity report
+    wsib_totals.csv         each private equity report's total line
+    peers.csv               Oregon's private equity funds, for quartiles by vintage
+
+Prices are kept only as returns. data/reference/wsib_annual_reports.csv
+holds the figures from the annual reports for June 2021 to June 2023.
 """
 
 from __future__ import annotations
 
-import io
 import pathlib
 import re
+import warnings
 
 import numpy as np
 import pandas as pd
 
 SAMPLE_DIR = pathlib.Path(__file__).resolve().parents[2] / "data" / "sample"
 REFERENCE_DIR = pathlib.Path(__file__).resolve().parents[2] / "data" / "reference"
-
-
-def expense_ratios(path: pathlib.Path = REFERENCE_DIR / "expense_ratios.csv") -> dict[str, float]:
-    """Each mutual fund's annual expense ratio, from its latest prospectus or
-    shareholder report (see the source column)."""
-    frame = pd.read_csv(path)
-    return dict(zip(frame["ticker"], frame["expense_ratio"].astype(float)))
+ANNUAL_FILE = REFERENCE_DIR / "wsib_annual_reports.csv"
 
 # ---------------------------------------------------------------------------
 # Market data
@@ -42,7 +46,7 @@ def parse_price_csv(text_or_path) -> pd.Series:
         raise ValueError(f"not a price file: columns are {list(frame.columns)}")
     frame = frame[pd.to_numeric(frame["Adj Close"], errors="coerce").notna()]
     out = pd.Series(pd.to_numeric(frame["Adj Close"]).to_numpy(dtype=float), index=pd.to_datetime(frame["Date"].astype(str).str[:10]))
-    return out.sort_index()
+    return out[~out.index.duplicated(keep="last")].sort_index()
 
 
 def last_complete_month(last_day) -> pd.Timestamp:
@@ -69,35 +73,13 @@ def monthly_total_returns(adjusted: dict[str, pd.Series]) -> pd.DataFrame:
     return frame.iloc[1:]
 
 
-def parse_ecb_csv(text: str) -> pd.Series:
-    """One series from the ECB Data Portal's csvdata output (TIME_PERIOD, OBS_VALUE)."""
-    frame = pd.read_csv(io.StringIO(text.lstrip("﻿")))
-    frame.columns = [str(c).strip().upper() for c in frame.columns]
-    if not {"TIME_PERIOD", "OBS_VALUE"} <= set(frame.columns):
-        raise ValueError("not an ECB data file: no TIME_PERIOD and OBS_VALUE columns")
-    out = pd.Series(pd.to_numeric(frame["OBS_VALUE"], errors="coerce").to_numpy(), index=pd.to_datetime(frame["TIME_PERIOD"]))
-    return out.dropna().sort_index()
-
-
-def parse_fred_csv(text: str) -> pd.Series:
-    frame = pd.read_csv(io.StringIO(text.lstrip("﻿")), dtype=str)
-    if frame.shape[1] != 2 or frame.columns[0].strip().lower() not in ("observation_date", "date"):
-        raise ValueError("not a FRED file")
-    values = pd.to_numeric(frame.iloc[:, 1].str.strip().replace(".", None), errors="coerce")
-    return pd.Series(values.to_numpy(dtype=float), index=pd.to_datetime(frame.iloc[:, 0])).dropna().sort_index()
-
-
-def month_end_fx(daily: pd.Series) -> pd.Series:
-    """US dollars per euro on the last fixing of each complete month."""
-    return daily.resample("ME").last().dropna().loc[:last_complete_month(daily.index.max())]
-
-
-def monthly_average(daily: pd.Series) -> pd.Series:
-    """The average level over each calendar month, filling days without a
-    fixing (weekends and holidays) from the day before."""
-    days = pd.date_range(daily.index.min(), daily.index.max() + pd.offsets.MonthEnd(0), freq="D")
-    calendar = daily.resample("D").last().reindex(days).ffill()
-    return calendar.resample("ME").mean()
+def daily_total_returns(adjusted: dict[str, pd.Series], start="2023-12-01") -> pd.DataFrame:
+    """Day-to-day returns of each adjusted close from `start`, on the days
+    all of them traded."""
+    frame = pd.DataFrame(adjusted).dropna()
+    out = frame.pct_change().loc[pd.Timestamp(start):].dropna()
+    out.index.name = "date"
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -354,6 +336,79 @@ def parse_oregon_pdf(path: pathlib.Path) -> tuple[pd.Timestamp | None, pd.DataFr
 
 
 # ---------------------------------------------------------------------------
+# The CTF from the quarterly reports
+
+def ctf_tables(reports: dict) -> dict[str, pd.DataFrame]:
+    """The parsed quarterly reports (wsib.QuarterlyReport by quarter) as
+    five long tables, one row per quarter and item."""
+    alloc, perf, mgr, vals, unf = [], [], [], [], []
+    for quarter, rep in sorted(reports.items()):
+        alloc.append(rep.allocation.reset_index().assign(quarter=quarter))
+        perf.append(rep.performance.assign(quarter=quarter))
+        mgr.append(rep.managers.assign(quarter=quarter))
+        vals.append(rep.manager_values.assign(quarter=quarter))
+        unf.append(pd.DataFrame({"asset_class": list(rep.unfunded), "unfunded": list(rep.unfunded.values())}).assign(quarter=quarter))
+        unf.append(pd.DataFrame({"asset_class": ["Total Fund"], "unfunded": [np.nan], "total": [rep.total]}).assign(quarter=quarter))
+
+    def first(frames, cols):
+        frame = pd.concat(frames, ignore_index=True)
+        return frame[["quarter"] + [c for c in cols if c in frame]]
+
+    return {
+        "allocation": first(alloc, ["asset_class", "market_value", "weight", "weight_with_overlay"]),
+        "performance": first(perf, ["asset_class", "role", "label", "market_value", "weight", "qtr", "1y", "3y", "5y", "10y", "20y"]),
+        "managers": first(mgr, ["section", "group", "kind", "label", "benchmark", "qtr", "1y", "3y", "5y", "10y"]),
+        "manager_values": first(vals, ["section", "part", "label", "market_value", "share"]),
+        "unfunded": first(unf, ["asset_class", "unfunded", "total"]),
+    }
+
+
+def check_monthly(monthly: pd.DataFrame, quarter_totals: pd.Series, tolerance: float = 10.0) -> tuple[pd.DataFrame, list[str]]:
+    """Month-end values that cannot be used, with the reason: a month whose
+    every plan repeats the month before to the dollar, and a quarter end
+    whose total differs from the quarterly report's. The monthly totals
+    otherwise match the quarterly reports to within a few dollars."""
+    pivot = monthly.pivot_table(index="month", columns="plan", values="market_value").sort_index()
+    flags = []
+    months = list(pivot.index)
+    for before, month in zip(months, months[1:]):
+        if (month - before).days < 40 and pivot.loc[month].equals(pivot.loc[before]):
+            flags.append({"month": month, "reason": f"{month:%B %Y} repeats {before:%B %Y} plan by plan, to the dollar"})
+    for quarter, total in quarter_totals.items():
+        if quarter in pivot.index and abs(pivot.loc[quarter, "Total"] - total) > tolerance:
+            flags.append({"month": quarter, "reason": f"{quarter:%B %Y} shows ${pivot.loc[quarter, 'Total'] / 1e9:,.2f}bn where the "
+                                                      f"quarterly report shows ${total / 1e9:,.2f}bn for the same day"})
+    out = pd.DataFrame(flags, columns=["month", "reason"])
+    if len(out):
+        out = out.groupby("month", as_index=False)["reason"].agg("; ".join)
+    return out, [r.reason for r in out.itertuples()]
+
+
+def policy_schedule(annual: pd.DataFrame, effective: pd.Timestamp, schedule: pd.DataFrame) -> pd.DataFrame:
+    """Targets for each asset class and the date each took effect: the
+    calendar-year schedule of the April 2022 policy from the annual report,
+    then the schedule of the current policy. A policy's first year takes
+    effect when the board adopts it and each later year on January 1.
+    Classes without a line in a schedule (innovation and cash) have a
+    target of zero. `adopted` is the date the board adopted the current
+    policy; the annual report does not give the day for the older one."""
+    old = annual[annual["item"].str.startswith("target_")].copy()
+    old["asset_class"] = old["item"].str.removeprefix("target_").str.replace("_", " ").str.title()
+    old["effective"] = pd.to_datetime(old["date"])
+    rows = old[old["effective"] < effective][["effective", "asset_class", "value"]].rename(columns={"value": "target"})
+    rows["adopted"] = pd.NaT
+    new = []
+    for i, (year, targets) in enumerate(schedule.iterrows()):
+        when = effective if i == 0 else pd.Timestamp(year=int(year), month=1, day=1)
+        new += [{"effective": when, "asset_class": cls, "target": float(t), "adopted": effective} for cls, t in targets.items()]
+    out = pd.concat([rows, pd.DataFrame(new)], ignore_index=True)
+    for when, part in out.groupby("effective"):
+        if abs(part["target"].sum() - 1) > 1e-9:
+            raise ValueError(f"the targets in effect from {when:%Y-%m-%d} add up to {part['target'].sum():.4f}")
+    return out.sort_values(["effective", "asset_class"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
 # The dataset
 
 def _cached(cache: pathlib.Path, relative: pathlib.Path) -> pathlib.Path:
@@ -363,43 +418,111 @@ def _cached(cache: pathlib.Path, relative: pathlib.Path) -> pathlib.Path:
     return path
 
 
-def build_dataset(cache: pathlib.Path):
-    """Everything a review needs, parsed from the downloads in the cache.
+def _keep_older(new: pd.DataFrame, old: pd.DataFrame | None, key: str = "quarter") -> pd.DataFrame:
+    """The new rows, plus rows of the sample for periods the new data lacks.
+    The WSIB keeps about three years of reports online, so a report that
+    has dropped off the website lives on in data/sample."""
+    if old is None or old.empty:
+        return new
+    if new.empty:
+        return old.reset_index(drop=True)
+    old = old[~old[key].isin(set(new[key]))]
+    if old.empty:
+        return new.reset_index(drop=True)
+    return pd.concat([old, new], ignore_index=True).sort_values(key, kind="mergesort").reset_index(drop=True)
+
+
+def build_dataset(cache: pathlib.Path, sample: pathlib.Path | None = SAMPLE_DIR):
+    """Everything a review needs, parsed from the downloads in the cache,
+    with older periods from data/sample where the cache no longer has them.
     Nothing is fetched here; `portfolio-performance download` does that."""
-    from . import sources
+    from . import sources, wsib
     from .pipeline import Dataset
 
+    saved = load_sample(sample) if sample is not None and (sample / "ctf_returns.csv").exists() else None
+    notes = []
+
+    paths = sources.cached_quarterly_reports(cache)
+    if not paths and saved is None:
+        raise RuntimeError(f"no WSIB quarterly reports in {cache / 'wsib'}; run `portfolio-performance download` first")
+    tables = ctf_tables({q: wsib.parse_quarterly(p, q) for q, p in paths.items()}) if paths else {}
+    for name in ("allocation", "performance", "managers", "manager_values", "unfunded"):
+        older = getattr(saved, name) if saved is not None else None
+        tables[name] = _keep_older(tables[name], older) if name in tables else older
+
+    frames = []
+    for year, path in sources.cached_monthly_reports(cache).items():
+        try:
+            frames.append(wsib.parse_monthly(path))
+        except ValueError as err:
+            notes.append(f"Monthly values for {year} not read: {err}")
+    monthly = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["month", "plan", "market_value"])
+    monthly = _keep_older(monthly, saved.monthly if saved is not None else None, key="month")
+    # Each file lists its months newest first; keep the plans' order within a month.
+    monthly = monthly.sort_values("month", kind="mergesort").reset_index(drop=True)
+
+    annual = pd.read_csv(ANNUAL_FILE, parse_dates=["date"])
+    policy_path = cache / sources.POLICY_FILE
+    if policy_path.exists():
+        targets = policy_schedule(annual, *wsib.parse_policy(policy_path)[::2])
+    elif saved is not None:
+        targets = saved.targets
+    else:
+        raise RuntimeError(f"{policy_path} is missing; run `portfolio-performance download` first")
+
     prices = {t: parse_price_csv(_cached(cache, sources.price_file(t))) for t in sources.TICKERS}
-    monthly = monthly_total_returns(prices)
-    fx = month_end_fx(parse_ecb_csv(_cached(cache, sources.FX_FILE).read_text(encoding="utf-8")))
-    deposit = monthly_average(parse_ecb_csv(_cached(cache, sources.DFR_FILE).read_text(encoding="utf-8")))
-    tbill = parse_fred_csv(_cached(cache, sources.TBILL_FILE).read_text(encoding="utf-8"))
-    tbill.index = tbill.index + pd.offsets.MonthEnd(0)
+    daily = daily_total_returns({t: prices[t] for t in sources.PROXIES})
+    index_monthly = monthly_total_returns({t: prices[t] for t in sources.PUBLIC_INDICES})
+
     reports = sources.cached_wsib_reports(cache)
-    if not reports:
-        raise RuntimeError(f"no WSIB reports in {cache / 'wsib'}; run `portfolio-performance download` first")
-    panel, totals = parse_wsib_reports(reports)
+    if reports:
+        panel, totals = parse_wsib_reports(reports)
+        panel = _keep_older(panel, saved.panel if saved is not None else None)
+        if saved is not None and saved.reported is not None:
+            totals = pd.concat([saved.reported[~saved.reported.index.isin(totals.index)], totals]).sort_index()
+    elif saved is not None:
+        panel, totals = saved.panel, saved.reported
+    else:
+        raise RuntimeError(f"no WSIB private equity reports in {cache / 'wsib'}; run `portfolio-performance download` first")
     oregon = sources.cached_oregon_reports(cache)
-    if not oregon:
-        raise RuntimeError(f"no Oregon reports in {cache / 'oregon'}; run `portfolio-performance download` first")
-    # The peer group comes from the Oregon report for the same quarter as the
-    # latest WSIB report, or the nearest one before it.
     latest = panel["quarter"].max()
-    earlier = [q for q in oregon if q <= latest]
-    chosen = max(earlier) if earlier else min(oregon)
-    as_of, peers = parse_oregon_pdf(oregon[chosen])
-    if as_of is not None and as_of != chosen:
-        raise ValueError(f"{oregon[chosen].name}: the report says {as_of:%Y-%m-%d}, the file name says {chosen:%Y-%m-%d}")
-    return Dataset(monthly, fx, tbill, deposit, panel, peers.assign(as_of=chosen), expense_ratios(), totals)
+    if oregon:
+        # The peer group comes from the Oregon report for the same quarter as
+        # the latest WSIB report, or the nearest one before it.
+        earlier = [q for q in oregon if q <= latest]
+        chosen = max(earlier) if earlier else min(oregon)
+        as_of, peers = parse_oregon_pdf(oregon[chosen])
+        if as_of is not None and as_of != chosen:
+            raise ValueError(f"{oregon[chosen].name}: the report says {as_of:%Y-%m-%d}, the file name says {chosen:%Y-%m-%d}")
+        peers = peers.assign(as_of=chosen)
+    elif saved is not None and saved.peers is not None:
+        peers = saved.peers
+    else:
+        raise RuntimeError(f"no Oregon reports in {cache / 'oregon'}; run `portfolio-performance download` first")
+    return Dataset(tables["allocation"], tables["performance"], tables["managers"], tables["manager_values"], tables["unfunded"],
+                   monthly, targets, annual, daily, index_monthly, panel, peers, totals, notes)
+
+
+_DATES = {"ctf_allocation.csv": ["quarter"], "ctf_returns.csv": ["quarter"], "ctf_managers.csv": ["quarter"],
+          "ctf_manager_values.csv": ["quarter"], "ctf_unfunded.csv": ["quarter"], "ctf_monthly.csv": ["month"],
+          "policy_targets.csv": ["effective", "adopted"]}
 
 
 def save_sample(dataset, folder: pathlib.Path = SAMPLE_DIR) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    dataset.monthly.to_csv(folder / "monthly_returns.csv", float_format="%.8f", date_format="%Y-%m-%d")
-    dataset.fx.rename("usd_per_eur").to_csv(folder / "fx_monthly.csv", float_format="%.4f", date_format="%Y-%m-%d", index_label="month")
-    pd.DataFrame({"deposit_rate": dataset.deposit, "tbill_rate": dataset.tbill}).to_csv(
-        folder / "rates_monthly.csv", float_format="%.4f", date_format="%Y-%m-%d", index_label="month")
-    # The WSIB amounts are whole dollars: ten significant digits keep them exact.
+    kw = {"index": False, "date_format": "%Y-%m-%d"}
+    # Amounts are whole dollars and returns have four decimals in the
+    # reports; fifteen significant digits keep both exact.
+    dataset.allocation.to_csv(folder / "ctf_allocation.csv", float_format="%.15g", **kw)
+    dataset.performance.to_csv(folder / "ctf_returns.csv", float_format="%.15g", **kw)
+    dataset.managers.to_csv(folder / "ctf_managers.csv", float_format="%.15g", **kw)
+    dataset.manager_values.to_csv(folder / "ctf_manager_values.csv", float_format="%.15g", **kw)
+    dataset.unfunded.to_csv(folder / "ctf_unfunded.csv", float_format="%.15g", **kw)
+    dataset.monthly.to_csv(folder / "ctf_monthly.csv", float_format="%.15g", **kw)
+    dataset.targets.to_csv(folder / "policy_targets.csv", float_format="%.15g", **kw)
+    dataset.daily.to_csv(folder / "daily_returns.csv", float_format="%.10f", date_format="%Y-%m-%d")
+    dataset.index_monthly.to_csv(folder / "monthly_returns.csv", float_format="%.8f", date_format="%Y-%m-%d")
+    # The private equity amounts are whole dollars: ten significant digits keep them exact.
     dataset.panel.to_csv(folder / "wsib_panel.csv", index=False, float_format="%.10g", date_format="%Y-%m-%d")
     if dataset.reported is not None:
         dataset.reported.to_csv(folder / "wsib_totals.csv", float_format="%.15g", date_format="%Y-%m-%d")
@@ -410,11 +533,20 @@ def save_sample(dataset, folder: pathlib.Path = SAMPLE_DIR) -> None:
 def load_sample(folder: pathlib.Path = SAMPLE_DIR):
     from .pipeline import Dataset
 
-    monthly = pd.read_csv(folder / "monthly_returns.csv", index_col="month", parse_dates=True)
-    fx = pd.read_csv(folder / "fx_monthly.csv", index_col="month", parse_dates=True)["usd_per_eur"]
-    rates = pd.read_csv(folder / "rates_monthly.csv", index_col="month", parse_dates=True)
+    def read(name):
+        frame = pd.read_csv(folder / name)
+        for column in _DATES.get(name, []):
+            if column in frame:
+                frame[column] = pd.to_datetime(frame[column])
+        return frame
+
+    daily = pd.read_csv(folder / "daily_returns.csv", index_col="date", parse_dates=True)
+    index_monthly = pd.read_csv(folder / "monthly_returns.csv", index_col="month", parse_dates=True)
     panel = pd.read_csv(folder / "wsib_panel.csv", parse_dates=["quarter", "initial_date"])
     peers_path, totals_path = folder / "peers.csv", folder / "wsib_totals.csv"
     peers = pd.read_csv(peers_path) if peers_path.exists() else None
     totals = pd.read_csv(totals_path, index_col="quarter", parse_dates=True) if totals_path.exists() else None
-    return Dataset(monthly, fx, rates["tbill_rate"].dropna(), rates["deposit_rate"].dropna(), panel, peers, expense_ratios(), totals)
+    annual = pd.read_csv(ANNUAL_FILE, parse_dates=["date"])
+    return Dataset(read("ctf_allocation.csv"), read("ctf_returns.csv"), read("ctf_managers.csv"), read("ctf_manager_values.csv"),
+                   read("ctf_unfunded.csv"), read("ctf_monthly.csv"), read("policy_targets.csv"), annual, daily, index_monthly,
+                   panel, peers, totals, [])

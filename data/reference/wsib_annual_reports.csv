@@ -1,0 +1,77 @@
+report,page,date,item,value,unit,line
+ar22.pdf,32,2021-06-30,ctf_position,149373956149.0,usd,"FIDUCIARY NET INVESTMENT POSITION, JUNE 30, 2021 149,373,956,149 379,981,743 149,753,937,892"
+ar22.pdf,26,2021-06-30,position_alternatives,75190.0,usd_m,"Beginning Fiduciary Net Investment Position (**) $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ 3,065.2 $ 22,732.7 $ 35,720.7 $ 52,954.4 $ 114,473.0 $ 35,281.0 30.8%"
+ar22.pdf,26,2021-06-30,position_cash,2513.5,usd_m,"Beginning Fiduciary Net Investment Position (**) $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ 3,065.2 $ 22,732.7 $ 35,720.7 $ 52,954.4 $ 114,473.0 $ 35,281.0 30.8%"
+ar22.pdf,26,2021-06-30,position_fixed_income,24715.9,usd_m,"Beginning Fiduciary Net Investment Position (**) $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ 3,065.2 $ 22,732.7 $ 35,720.7 $ 52,954.4 $ 114,473.0 $ 35,281.0 30.8%"
+ar22.pdf,26,2021-06-30,position_public_equity,47334.6,usd_m,"Beginning Fiduciary Net Investment Position (**) $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ 3,065.2 $ 22,732.7 $ 35,720.7 $ 52,954.4 $ 114,473.0 $ 35,281.0 30.8%"
+ar22.pdf,26,2021-06-30,position_total,149754.0,usd_m,"Beginning Fiduciary Net Investment Position (**) $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ 3,065.2 $ 22,732.7 $ 35,720.7 $ 52,954.4 $ 114,473.0 $ 35,281.0 30.8%"
+ar22.pdf,31,2022-06-30,ctf_innovation,1153350962.0,usd,"Innovation 1,153,350,962 ‐ 1,153,350,962"
+ar22.pdf,32,2022-06-30,ctf_position,149426952201.0,usd,"FIDUCIARY NET INVESTMENT POSITION, JUNE 30, 2022 $ 149,426,952,201 $ 315,418,582 $ 149,742,370,783"
+ar22.pdf,31,2022-06-30,ctf_private_equity,41858719812.0,usd,"Private Equity 41,858,719,812 ‐ 41,858,719,812"
+ar22.pdf,31,2022-06-30,ctf_real_estate,32705496581.0,usd,"Real Estate 32,705,496,581 ‐ 32,705,496,581"
+ar22.pdf,31,2022-06-30,ctf_tangible_assets,9328596468.0,usd,"Tangible Assets 9,328,596,468 ‐ 9,328,596,468"
+ar22.pdf,26,2022-06-30,net_withdrawn,-277.2,usd_m,Net Amount Withdrawn (277.2) ‐ ‐ ‐ (277.2) (694.4) ‐ ‐ ‐ (694.4) (417.2) ‐60.1%
+ar22.pdf,26,2022-06-30,position_alternatives,85175.6,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ (11.6) 0.0%"
+ar22.pdf,26,2022-06-30,position_cash,2230.8,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ (11.6) 0.0%"
+ar22.pdf,26,2022-06-30,position_fixed_income,25338.4,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ (11.6) 0.0%"
+ar22.pdf,26,2022-06-30,position_public_equity,36997.6,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ (11.6) 0.0%"
+ar22.pdf,26,2022-06-30,position_total,149742.4,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 2,513.5 $ 24,715.9 $ 47,334.6 $ 75,190.0 $ 149,754.0 $ (11.6) 0.0%"
+ar22.pdf,29,2022-06-30,private_equity_change_from_year_before,346.8,usd_m,"The net asset value of the private equity portfolio at the end of Fiscal Year 2022 was $41.9 billion, approximately $346.8 million higher than the previous fiscal year"
+ar22.pdf,26,2022-06-30,return_alternatives,0.258,fraction,"CTF One Year Time Weighted Return ‐ June 30, 2022 0.2% ‐10.6% ‐16.0% 25.8% 5.4%"
+ar22.pdf,26,2022-06-30,return_cash,0.002,fraction,"CTF One Year Time Weighted Return ‐ June 30, 2022 0.2% ‐10.6% ‐16.0% 25.8% 5.4%"
+ar22.pdf,26,2022-06-30,return_fixed_income,-0.106,fraction,"CTF One Year Time Weighted Return ‐ June 30, 2022 0.2% ‐10.6% ‐16.0% 25.8% 5.4%"
+ar22.pdf,29,2022-06-30,return_innovation,0.17,fraction,Innovation 17.0% 34.1%
+ar22.pdf,29,2022-06-30,return_private_equity,0.19899999999999998,fraction,Private Equity 19.9% 55.1%
+ar22.pdf,26,2022-06-30,return_public_equity,-0.16,fraction,"CTF One Year Time Weighted Return ‐ June 30, 2022 0.2% ‐10.6% ‐16.0% 25.8% 5.4%"
+ar22.pdf,29,2022-06-30,return_real_estate,0.408,fraction,Real Estate 40.8% 13.2%
+ar22.pdf,29,2022-06-30,return_tangible_assets,0.111,fraction,Tangible Assets 11.1% 15.6%
+ar22.pdf,26,2022-06-30,return_total,0.054000000000000006,fraction,"CTF One Year Time Weighted Return ‐ June 30, 2022 0.2% ‐10.6% ‐16.0% 25.8% 5.4%"
+ar22.pdf,26,2022-06-30,transfers_alternatives,-362.2,usd_m,"Transfers Between Asset Classes 314.7 3,675.4 (3,627.9) (362.2) ‐ (38.4) 1,600.0 (2,621.5) 1,059.9 ‐ N/A N/A"
+ar22.pdf,26,2022-06-30,transfers_cash,314.7,usd_m,"Transfers Between Asset Classes 314.7 3,675.4 (3,627.9) (362.2) ‐ (38.4) 1,600.0 (2,621.5) 1,059.9 ‐ N/A N/A"
+ar22.pdf,26,2022-06-30,transfers_fixed_income,3675.4,usd_m,"Transfers Between Asset Classes 314.7 3,675.4 (3,627.9) (362.2) ‐ (38.4) 1,600.0 (2,621.5) 1,059.9 ‐ N/A N/A"
+ar22.pdf,26,2022-06-30,transfers_public_equity,-3627.9,usd_m,"Transfers Between Asset Classes 314.7 3,675.4 (3,627.9) (362.2) ‐ (38.4) 1,600.0 (2,621.5) 1,059.9 ‐ N/A N/A"
+ar23.pdf,32,2023-06-30,ctf_innovation,1784088532.0,usd,"Innovation 1,784,088,532 - 1 ,784,088,532"
+ar23.pdf,33,2023-06-30,ctf_position,157734509415.0,usd,"FIDUCIARY NET INVESTMENT POSITION, JUNE 30, 2023 $ 157,734,509,415 $ 602,495,716 $ 158,337,005,131"
+ar23.pdf,32,2023-06-30,ctf_private_equity,45925855959.0,usd,"Private Equity 45,925,855,959 - 4 5,925,855,959"
+ar23.pdf,32,2023-06-30,ctf_real_estate,33502788058.0,usd,"Real Estate 33,502,788,058 - 3 3,502,788,058"
+ar23.pdf,32,2023-06-30,ctf_tangible_assets,10924382097.0,usd,"Tangible Assets 10,924,382,097 - 1 0,924,382,097"
+ar23.pdf,26,2023-06-30,net_withdrawn,-1788.5,usd_m,"Net Amount Withdrawn (1,788.5) - - - ( 1,788.5) ( 277.2) - - - ( 277.2) 1,511.3 545.2%"
+ar23.pdf,26,2023-06-30,position_alternatives,92168.6,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,129.9 $ 23,863.1 $ 40,175.4 $ 92,168.6 $ 1 58,337.0 $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 8,594.6 5.7%"
+ar23.pdf,26,2023-06-30,position_cash,2129.9,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,129.9 $ 23,863.1 $ 40,175.4 $ 92,168.6 $ 1 58,337.0 $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 8,594.6 5.7%"
+ar23.pdf,26,2023-06-30,position_fixed_income,23863.1,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,129.9 $ 23,863.1 $ 40,175.4 $ 92,168.6 $ 1 58,337.0 $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 8,594.6 5.7%"
+ar23.pdf,26,2023-06-30,position_public_equity,40175.4,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,129.9 $ 23,863.1 $ 40,175.4 $ 92,168.6 $ 1 58,337.0 $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 8,594.6 5.7%"
+ar23.pdf,26,2023-06-30,position_total,158337.0,usd_m,"Ending Fiduciary Net Investment Position (**) $ 2,129.9 $ 23,863.1 $ 40,175.4 $ 92,168.6 $ 1 58,337.0 $ 2,230.8 $ 25,338.4 $ 36,997.6 $ 85,175.6 $ 149,742.4 $ 8,594.6 5.7%"
+ar23.pdf,29,2023-06-30,private_equity_change_from_year_before,4100.0,usd_m,"The net asset value of the private equity portfolio at the end of Fiscal Year 2023 was $45.9 billion, approximately $4.1 billion higher than the previous fiscal year"
+ar23.pdf,26,2023-06-30,return_alternatives,0.013999999999999999,fraction,"CTF One Year Time Weighted Return - June 30, 2023 4.1% 1.9% 16.9% 1.4% 5.2%"
+ar23.pdf,26,2023-06-30,return_cash,0.040999999999999995,fraction,"CTF One Year Time Weighted Return - June 30, 2023 4.1% 1.9% 16.9% 1.4% 5.2%"
+ar23.pdf,26,2023-06-30,return_fixed_income,0.019,fraction,"CTF One Year Time Weighted Return - June 30, 2023 4.1% 1.9% 16.9% 1.4% 5.2%"
+ar23.pdf,29,2023-06-30,return_innovation,0.039,fraction,Innovation 3.9% 17.0%
+ar23.pdf,29,2023-06-30,return_private_equity,-0.027999999999999997,fraction,Private Equity -2.8% 19.9%
+ar23.pdf,26,2023-06-30,return_public_equity,0.16899999999999998,fraction,"CTF One Year Time Weighted Return - June 30, 2023 4.1% 1.9% 16.9% 1.4% 5.2%"
+ar23.pdf,29,2023-06-30,return_real_estate,0.053,fraction,Real Estate 5.3% 40.8%
+ar23.pdf,29,2023-06-30,return_tangible_assets,0.07400000000000001,fraction,Tangible Assets 7.4% 11.1%
+ar23.pdf,26,2023-06-30,return_total,0.052000000000000005,fraction,"CTF One Year Time Weighted Return - June 30, 2023 4.1% 1.9% 16.9% 1.4% 5.2%"
+ar23.pdf,26,2023-06-30,transfers_alternatives,3149.1,usd_m,"Transfers Between Asset Classes 1 ,543.6 ( 1,906.3) ( 2,786.4) 3,149.1 - 3 14.7 3 ,675.4 ( 3,627.9) (362.2) - N/A N/A"
+ar23.pdf,26,2023-06-30,transfers_cash,1543.6,usd_m,"Transfers Between Asset Classes 1 ,543.6 ( 1,906.3) ( 2,786.4) 3,149.1 - 3 14.7 3 ,675.4 ( 3,627.9) (362.2) - N/A N/A"
+ar23.pdf,26,2023-06-30,transfers_fixed_income,-1906.3,usd_m,"Transfers Between Asset Classes 1 ,543.6 ( 1,906.3) ( 2,786.4) 3,149.1 - 3 14.7 3 ,675.4 ( 3,627.9) (362.2) - N/A N/A"
+ar23.pdf,26,2023-06-30,transfers_public_equity,-2786.4,usd_m,"Transfers Between Asset Classes 1 ,543.6 ( 1,906.3) ( 2,786.4) 3,149.1 - 3 14.7 3 ,675.4 ( 3,627.9) (362.2) - N/A N/A"
+ar22.pdf,49,2022-01-01,target_fixed_income,0.209,fraction,Fixed Income 20.9% 20.3% 19.6% 19.0% + or ‐ 4%
+ar22.pdf,49,2022-01-01,target_private_equity,0.26,fraction,Private Equity 26.0% 25.5% 25.3% 25.0% + or ‐ 5%
+ar22.pdf,49,2022-01-01,target_public_equity,0.29,fraction,Public Equity 29.0% 29.5% 29.7% 30.0% + or ‐ 5%
+ar22.pdf,49,2022-01-01,target_real_estate,0.18,fraction,Real Estate 18.0% 18.0% 18.0% 18.0% + or ‐ 3%
+ar22.pdf,49,2022-01-01,target_tangible_assets,0.061,fraction,Tangible Assets 6.1% 6.7% 7.4% 8.0% + or ‐ 3%
+ar22.pdf,49,2023-01-01,target_fixed_income,0.203,fraction,Fixed Income 20.9% 20.3% 19.6% 19.0% + or ‐ 4%
+ar22.pdf,49,2023-01-01,target_private_equity,0.255,fraction,Private Equity 26.0% 25.5% 25.3% 25.0% + or ‐ 5%
+ar22.pdf,49,2023-01-01,target_public_equity,0.295,fraction,Public Equity 29.0% 29.5% 29.7% 30.0% + or ‐ 5%
+ar22.pdf,49,2023-01-01,target_real_estate,0.18,fraction,Real Estate 18.0% 18.0% 18.0% 18.0% + or ‐ 3%
+ar22.pdf,49,2023-01-01,target_tangible_assets,0.067,fraction,Tangible Assets 6.1% 6.7% 7.4% 8.0% + or ‐ 3%
+ar22.pdf,49,2024-01-01,target_fixed_income,0.196,fraction,Fixed Income 20.9% 20.3% 19.6% 19.0% + or ‐ 4%
+ar22.pdf,49,2024-01-01,target_private_equity,0.253,fraction,Private Equity 26.0% 25.5% 25.3% 25.0% + or ‐ 5%
+ar22.pdf,49,2024-01-01,target_public_equity,0.297,fraction,Public Equity 29.0% 29.5% 29.7% 30.0% + or ‐ 5%
+ar22.pdf,49,2024-01-01,target_real_estate,0.18,fraction,Real Estate 18.0% 18.0% 18.0% 18.0% + or ‐ 3%
+ar22.pdf,49,2024-01-01,target_tangible_assets,0.07400000000000001,fraction,Tangible Assets 6.1% 6.7% 7.4% 8.0% + or ‐ 3%
+ar22.pdf,49,2025-01-01,target_fixed_income,0.19,fraction,Fixed Income 20.9% 20.3% 19.6% 19.0% + or ‐ 4%
+ar22.pdf,49,2025-01-01,target_private_equity,0.25,fraction,Private Equity 26.0% 25.5% 25.3% 25.0% + or ‐ 5%
+ar22.pdf,49,2025-01-01,target_public_equity,0.3,fraction,Public Equity 29.0% 29.5% 29.7% 30.0% + or ‐ 5%
+ar22.pdf,49,2025-01-01,target_real_estate,0.18,fraction,Real Estate 18.0% 18.0% 18.0% 18.0% + or ‐ 3%
+ar22.pdf,49,2025-01-01,target_tangible_assets,0.08,fraction,Tangible Assets 6.1% 6.7% 7.4% 8.0% + or ‐ 3%

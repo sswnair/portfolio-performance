@@ -87,17 +87,6 @@ def test_wsib_numbers():
     assert data.wsib_number("(0.60%)") == -0.60
 
 
-def test_ecb_and_fred_files():
-    ecb = "KEY,FREQ,TIME_PERIOD,OBS_VALUE\nEXR.D.USD.EUR.SP00.A,D,2025-01-02,1.0321\nEXR.D.USD.EUR.SP00.A,D,2025-01-03,1.0299\n"
-    s = data.parse_ecb_csv(ecb)
-    assert s.iloc[-1] == pytest.approx(1.0299)
-    fred = "observation_date,TB3MS\n2025-01-01,4.21\n2025-02-01,.\n"
-    f = data.parse_fred_csv(fred)
-    assert len(f) == 1 and f.iloc[0] == pytest.approx(4.21)
-    with pytest.raises(ValueError):
-        data.parse_ecb_csv("a,b\n1,2\n")
-
-
 def test_monthly_returns_from_adjusted_closes():
     prices = pd.Series([100.0, 101.0, 103.0, 99.0, 110.0],
                        index=pd.to_datetime(["2024-12-30", "2024-12-31", "2025-01-15", "2025-01-31", "2025-02-28"]))
@@ -115,20 +104,53 @@ def test_the_month_under_way_is_left_out():
     assert list(r.index) == [pd.Timestamp("2026-09-30")]
 
 
-def test_price_files_and_monthly_averages():
-    text = "Date,Close,Adj Close\n2025-01-02,10.0,9.5\n2025-01-03,10.2,9.7\n"
+def test_price_files_and_daily_returns():
+    text = "Date,Close,Adj Close\n2025-01-02,10.0,9.5\n2025-01-03,10.2,9.7\n2025-01-03,10.2,9.7\n"
     s = data.parse_price_csv(io.StringIO(text))
     assert list(s) == [9.5, 9.7]
-    daily = pd.Series([1.0, 3.0], index=pd.to_datetime(["2025-01-01", "2025-01-16"]))
-    # January: 15 days at 1 and 16 days at 3, an average of 2.032.
-    assert data.monthly_average(daily).iloc[0] == pytest.approx((15 * 1 + 16 * 3) / 31)
+    prices = {"A": pd.Series([100.0, 101.0, 99.99], index=pd.to_datetime(["2025-01-02", "2025-01-03", "2025-01-06"])),
+              "B": pd.Series([50.0, 50.5], index=pd.to_datetime(["2025-01-02", "2025-01-03"]))}
+    r = data.daily_total_returns(prices, start="2025-01-01")
+    # Only January 3 has both funds at both ends.
+    assert list(r.index) == [pd.Timestamp("2025-01-03")]
+    assert r.loc["2025-01-03"].tolist() == pytest.approx([0.01, 0.01])
 
 
-def test_expense_ratios_have_sources():
-    frame = pd.read_csv(data.REFERENCE_DIR / "expense_ratios.csv")
-    assert set(frame["ticker"]) == {"AGTHX", "AEPGX", "PTTRX"}
-    assert frame["source"].str.len().min() > 20
-    assert (frame["expense_ratio"].between(0, 0.02)).all()
+def test_wsib_month_ends_that_do_not_hold_together(sample):
+    # WSIB's monthly report gives January 2026 the same figures as December
+    # 2025, plan by plan, and December's total differs from the quarterly
+    # report's $187,618,635,831 for December 31, 2025.
+    flags, notes = data.check_monthly(sample.monthly, pd.Series({pd.Timestamp("2025-12-31"): 187_618_635_831.0,
+                                                                pd.Timestamp("2025-09-30"): 185_094_857_861.0}))
+    assert list(flags["month"]) == [pd.Timestamp("2025-12-31"), pd.Timestamp("2026-01-31")]
+    assert "repeats December 2025" in notes[1]
+
+
+def test_policy_targets_from_both_policies(sample):
+    t = sample.targets
+    first = t[t["effective"] == pd.Timestamp("2024-01-01")].set_index("asset_class")["target"]
+    assert first["Private Equity"] == pytest.approx(0.253) and first.sum() == pytest.approx(1.0)
+    assert pd.Timestamp("2025-12-18") in set(t["effective"])
+    # The board adopted the current policy on December 18, 2025; the annual
+    # report does not give the day of the April 2022 one.
+    assert set(t["adopted"].dropna()) == {pd.Timestamp("2025-12-18")}
+    assert t.loc[t["effective"] < pd.Timestamp("2025-12-18"), "adopted"].isna().all()
+
+
+def test_the_sample_keeps_reports_the_cache_has_lost():
+    old = pd.DataFrame({"quarter": pd.to_datetime(["2024-03-31", "2024-06-30"]), "x": [1, 2]})
+    new = pd.DataFrame({"quarter": pd.to_datetime(["2024-06-30", "2024-09-30"]), "x": [20, 3]})
+    out = data._keep_older(new, old)
+    assert out["quarter"].tolist() == list(pd.to_datetime(["2024-03-31", "2024-06-30", "2024-09-30"]))
+    assert out["x"].tolist() == [1, 20, 3]
+
+
+def test_the_annual_reference_keeps_its_sources():
+    ref = pd.read_csv(data.ANNUAL_FILE)
+    assert set(ref["report"]) == {"ar22.pdf", "ar23.pdf"}
+    assert ref["line"].str.len().min() > 10 and ref["page"].min() >= 1
+    row = ref[(ref["item"] == "ctf_private_equity") & (ref["date"] == "2022-06-30")].iloc[0]
+    assert row["value"] == 41_858_719_812 and row["line"].startswith("Private Equity 41,858,719,812")
 
 
 def test_oregon_lines_worked_example():

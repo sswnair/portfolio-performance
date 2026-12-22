@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from portfolio_performance import pacing
@@ -39,35 +40,6 @@ def test_programs_add_up_their_vintages():
     assert program.loc[2, "contribution"] == pytest.approx(one.loc[2, "contribution"] + one.loc[1, "contribution"])
 
 
-def test_no_commitments_leave_only_public_assets():
-    fund = pacing.Fund(assets=1000.0, target=0.15, public_return=0.06, years=3)
-    out = pacing.simulate(fund, 0.0, pacing.Params())
-    assert out["public"].tolist() == pytest.approx([1060.0, 1123.6, 1191.016])
-    assert (out["pe_nav"] == 0).all()
-
-
-def test_the_solved_commitment_settles_at_the_target():
-    fund = pacing.Fund(assets=10_000.0, target=0.15, years=20)
-    p = pacing.Params()
-    share = pacing.solve_share(fund, p)
-    path = pacing.simulate(fund, share, p)
-    assert path.loc[20, "pe_share"] == pytest.approx(0.15, abs=1e-8)
-    assert path["pe_share"].max() < 0.155
-    assert pacing.first_year_at(path, 0.15) <= 12
-
-
-def test_a_fall_in_public_markets_raises_the_private_share():
-    # With private equity NAV unchanged and public assets down 30%, the share
-    # moves from n / (n + P) to n / (n + 0.7 P).
-    fund = pacing.Fund(assets=10_000.0, target=0.15, years=10)
-    p = pacing.Params()
-    base = pacing.simulate(fund, 0.04, p)
-    hit = pacing.simulate(fund, 0.04, p, shock_year=6, shock=0.30)
-    n, public = base.loc[6, "pe_nav"], base.loc[6, "public"]
-    assert hit.loc[6, "pe_share"] == pytest.approx(n / (n + 0.7 * public))
-    assert hit.loc[6, "pe_share"] > base.loc[6, "pe_share"]
-
-
 def test_fit_recovers_the_parameters_that_made_the_data():
     truth = pacing.Params(contribution_rates=(0.30, 0.45), growth=0.10, life=14.0, bow=3.0)
     observed = pacing.model_profile(truth, 18)
@@ -91,12 +63,40 @@ def test_profile_counts_a_fund_in_its_year_of_life():
     assert out.loc[3, "called"] == pytest.approx(0.655)
 
 
-def test_pausing_after_a_crash_brings_the_share_back_sooner():
-    fund = pacing.Fund(assets=10_000.0, target=0.15, years=20)
-    p = pacing.Params()
-    share = pacing.solve_share(fund, p)
-    keep = pacing.simulate(fund, share, p, shock_year=10, shock=0.30, pe_shock=0.10)
-    pause = pacing.simulate(fund, share, p, shock_year=10, shock=0.30, pe_shock=0.10, pause_years=2)
-    assert keep.loc[10, "pe_share"] == pytest.approx(pause.loc[10, "pe_share"])
-    assert pause.loc[11, "commitment"] == 0 and pause.loc[13, "commitment"] > 0
-    assert pacing.first_year_at(pause, 0.15, after=10, from_above=True) <= pacing.first_year_at(keep, 0.15, after=10, from_above=True)
+def test_june_2021_private_equity_comes_from_the_change_the_report_states(sample):
+    # FY2022 annual report: private equity $41,858,719,812 at June 30, 2022,
+    # "approximately $346.8 million higher than the previous fiscal year";
+    # the CTF $149,373,956,149 at June 30, 2021.
+    june = pacing.june_values(sample.annual)
+    assert june.loc["2021-06-30", "private_equity"] == pytest.approx(41_858_719_812 - 346.8e6)
+    assert june.loc["2021-06-30", "weight"] == pytest.approx((41_858_719_812 - 346.8e6) / 149_373_956_149)
+    assert june.loc["2023-06-30", "weight"] == pytest.approx(45_925_855_959 / 157_734_509_415)
+
+
+def test_the_2022_drift_is_the_weight_arithmetic(sample):
+    # w (1 + r_pe) / (1 + r_fund) with private equity at 19.9% and the fund at 5.4%.
+    fy = pacing.fiscal_years(sample.annual)
+    start = (41_858_719_812 - 346.8e6) / 149_373_956_149
+    assert fy.loc[2022, "drift_weight"] == pytest.approx(start * 1.199 / 1.054)
+    assert fy.loc[2022, "moved_out_of_public_equity"] == pytest.approx(3_627.9e6)
+    assert fy.loc[2023, "pe_return"] == pytest.approx(-0.028)
+
+
+def test_a_year_of_calls_and_distributions_worked_by_hand():
+    # Paper parameters: 25% called in year 1, 50% of what is left after;
+    # growth 13%, life 12, bow 2.5. Fund A is 2.5 years old (year 3) with 40
+    # unfunded and a NAV of 100: calls 0.5 * 40 = 20, distributions
+    # (3/12)^2.5 * 100 * 1.13 = 3.53. Fund B has no investment date yet: year 1,
+    # calls 0.25 * 80 = 20, nothing to distribute.
+    funds = pd.DataFrame({"quarter": pd.Timestamp("2026-06-30"), "initial_date": [pd.Timestamp("2023-12-31"), pd.NaT],
+                          "unfunded": [40.0, 80.0], "nav": [100.0, 0.0]})
+    out = pacing.forecast_year(funds, pacing.Params())
+    assert out["calls"].tolist() == pytest.approx([20.0, 20.0])
+    assert out["distributions"].tolist() == pytest.approx([(3 / 12) ** 2.5 * 113.0, 0.0])
+
+
+def test_the_model_tested_on_a_year_already_reported(review):
+    mc = review.model_check
+    assert mc["end"] == pd.Timestamp("2026-06-30") and mc["matched"] == mc["funds"]
+    assert mc["expected_calls"] / mc["actual_calls"] == pytest.approx(1, abs=0.25)
+    assert mc["expected_distributions"] / mc["actual_distributions"] == pytest.approx(1, abs=0.25)

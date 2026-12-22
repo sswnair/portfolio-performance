@@ -1,18 +1,27 @@
 """Downloads from public sources, cached as raw files in data/cache/.
 
 This is the only module that touches the network. Every file is saved
-exactly as the source sends it, and a review reads only the cache, so a
-second run gives the same numbers as the first.
+exactly as the source sends it, and a review reads only the cache.
 
 Sources
-    WSIB           Washington State Investment Board, Private Equity Portfolio
-                   Overview by Strategy, one PDF per quarter.
-    Oregon         Oregon State Treasury, OPERF Private Equity Portfolio, one
-                   PDF per quarter, used as the peer group for quartiles.
-    Fund prices    Daily closes and adjusted closes from Yahoo Finance, via yfinance.
-    FX             ECB euro reference rates, US dollars per euro, daily.
-    Euro rate      ECB deposit facility rate, daily.
-    Dollar rate    Three-month US Treasury bill rate, monthly average, from FRED.
+    WSIB quarterly   Washington State Investment Board quarterly report, one
+                     PDF a quarter: the Commingled Trust Fund's asset
+                     allocation, returns, managers and commitments.
+    WSIB monthly     Monthly defined benefit plan market values, one PDF a
+                     year, updated each month.
+    WSIB policy      The CTF's asset allocation policy (2.10.050).
+    WSIB private     Private Equity Portfolio Overview by Strategy, one PDF
+    equity           a quarter, fund by fund.
+    WSIB annual      Annual reports for the years to June 2022 and 2023, read
+                     once by scripts/make_annual_reference.py.
+    Oregon           Oregon State Treasury, OPERF Private Equity Portfolio,
+                     one PDF a quarter, the peer group for quartiles.
+    Prices           Daily closes and adjusted closes from Yahoo Finance, via
+                     yfinance.
+
+Reports that do not change once posted are downloaded once. Prices, the
+monthly values for the current year and the policy are downloaded again
+on every run, because they change.
 """
 
 from __future__ import annotations
@@ -27,39 +36,37 @@ import urllib.request
 
 import pandas as pd
 
-WSIB_URL = "https://sib.wa.gov/docs/reports/quarterly/ir{date:%m%d%y}.pdf"
+WSIB = "https://sib.wa.gov/docs/reports/"
+QUARTERLY_URL = WSIB + "quarterly/qr{date:%m%d%y}.pdf"
+WSIB_URL = WSIB + "quarterly/ir{date:%m%d%y}.pdf"
+MONTHLY_URL = WSIB + "monthly/dbp{yy:02d}.pdf"
+ANNUAL_URL = WSIB + "annual/ar{yy:02d}.pdf"
+POLICY_URL = "https://sib.wa.gov/docs/policies/2_10_050.pdf"
 OREGON_BASE = "https://www.oregon.gov/treasury/invested-for-oregon/Documents/Invested-for-OR-Performance-and-Holdings/{year}/"
 OREGON_NAMES = (
     "OPERF-Private-Equity-Portfolio-Quarter-{q}-{year}.pdf",
     "OPERF_Private_Equity_Portfolio_-_Quarter_{q}_{year}.pdf",
 )
-ECB_URL = "https://data-api.ecb.europa.eu/service/data/{flow}/{key}?startPeriod={start}&format=csvdata"
-FX_FLOW, FX_KEY = "EXR", "D.USD.EUR.SP00.A"
-DFR_FLOW, DFR_KEY = "FM", "D.U2.EUR.4F.KR.DFR.LEV"
-FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
-TBILL_SERIES = "TB3MS"
 
-# The three managers, their index benchmarks, the style indices for
-# returns-based style analysis, and the public index for the private
-# equity comparison.
-MANAGERS = ("AGTHX", "AEPGX", "PTTRX")
-BENCHMARKS = ("^SP500TR", "ACWX", "AGG")
-STYLE_INDICES = ("IVW", "IVE", "IJH", "IWM", "EFA", "EEM", "BIL", "SHY", "IEF", "TLT", "LQD", "HYG", "MBB")
-PUBLIC_INDEX = ("ACWI",)
-TICKERS = MANAGERS + BENCHMARKS + STYLE_INDICES + PUBLIC_INDEX
+# Index funds that stand in for the CTF's public benchmarks in the daily
+# estimate: the MSCI ACWI for public equity (MSCI ACWI IMI), the iShares Core
+# Total USD Bond Market ETF for fixed income (Bloomberg US Universal) and a
+# 1-3 month Treasury bill fund for cash. ACWI and the S&P 500 total return
+# index are also the public markets the private equity program is compared with.
+PROXIES = ("ACWI", "IUSB", "BIL")
+PUBLIC_INDICES = ("ACWI", "^SP500TR")
+TICKERS = tuple(dict.fromkeys(PROXIES + PUBLIC_INDICES))
 
-USER_AGENT = "portfolio-performance/0.1"
+USER_AGENT = "portfolio-performance/0.2"
 DEFAULT_CACHE = pathlib.Path("data/cache")
-# The WSIB keeps about three years of quarterly reports online; asking for
-# older ones returns 404, so the search starts in 2023.
+# The WSIB keeps about three years of reports online. The quarterly reports
+# start in March 2024, the private equity reports a year earlier.
+FIRST_CTF_QUARTER = pd.Timestamp("2024-03-31")
 FIRST_QUARTER = pd.Timestamp("2023-03-31")
+FIRST_MONTHLY_YEAR = 2023
 OREGON_FIRST_QUARTER = pd.Timestamp("2024-03-31")
 PRICE_START = "2006-01-01"
-
-# Where each download is kept, relative to the cache folder.
-FX_FILE = pathlib.Path("ecb/exr_usd_eur_daily.csv")
-DFR_FILE = pathlib.Path("ecb/dfr_daily.csv")
-TBILL_FILE = pathlib.Path("fred") / f"{TBILL_SERIES}.csv"
+POLICY_FILE = pathlib.Path("wsib/policy_2_10_050.pdf")
 
 
 def price_file(ticker: str) -> pathlib.Path:
@@ -96,34 +103,71 @@ def quarter_ends(first: pd.Timestamp = FIRST_QUARTER, last: pd.Timestamp | None 
 
 
 def _pdf_or_none(url: str, path: pathlib.Path) -> bytes | None:
-    """A PDF from url, or None if the server has no such file."""
+    """A PDF from url, or None if the server has no such file. A file
+    already in the cache is kept if the server no longer has it."""
     try:
-        body = fetch(url, path, refresh=True)
+        body = fetch(url, path.with_suffix(".part"), refresh=True)
     except urllib.error.HTTPError as err:
         if err.code in (403, 404):
             return None
         raise
     finally:
         time.sleep(1.0)
+    part = path.with_suffix(".part")
     if not body.startswith(b"%PDF"):
-        path.unlink(missing_ok=True)
+        part.unlink(missing_ok=True)
         return None
+    part.replace(path)
     return body
 
 
-def wsib_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False, first: pd.Timestamp = FIRST_QUARTER) -> dict[pd.Timestamp, pathlib.Path]:
-    """Every quarterly WSIB private equity report that exists, saved as
-    data/cache/wsib/ir<mmddyy>.pdf. Quarters the WSIB never posted are skipped."""
+def _reports(url: str, folder: pathlib.Path, stem: str, first: pd.Timestamp, refresh: bool) -> dict[pd.Timestamp, pathlib.Path]:
     found = {}
-    folder = cache / "wsib"
     for quarter in quarter_ends(first):
-        path = folder / f"ir{quarter:%m%d%y}.pdf"
+        path = folder / f"{stem}{quarter:%m%d%y}.pdf"
         if path.exists() and not refresh:
             found[quarter] = path
             continue
-        if _pdf_or_none(WSIB_URL.format(date=quarter), path) is not None:
+        if _pdf_or_none(url.format(date=quarter), path) is not None or path.exists():
             found[quarter] = path
     return found
+
+
+def quarterly_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> dict[pd.Timestamp, pathlib.Path]:
+    """Every WSIB quarterly report from March 2024 that exists, saved as
+    data/cache/wsib/qr<mmddyy>.pdf."""
+    return _reports(QUARTERLY_URL, cache / "wsib", "qr", FIRST_CTF_QUARTER, refresh)
+
+
+def wsib_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False, first: pd.Timestamp = FIRST_QUARTER) -> dict[pd.Timestamp, pathlib.Path]:
+    """Every quarterly private equity report that exists, saved as
+    data/cache/wsib/ir<mmddyy>.pdf. Quarters the WSIB never posted are skipped."""
+    return _reports(WSIB_URL, cache / "wsib", "ir", first, refresh)
+
+
+def monthly_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> dict[int, pathlib.Path]:
+    """The monthly market values for each year from 2023, saved as
+    data/cache/wsib/dbp<yy>.pdf. The current year's file grows every month,
+    so it is downloaded again on every run."""
+    found = {}
+    this_year = dt.date.today().year
+    for year in range(FIRST_MONTHLY_YEAR, this_year + 1):
+        path = cache / "wsib" / f"dbp{year % 100:02d}.pdf"
+        again = refresh or year >= this_year - (1 if dt.date.today().month <= 2 else 0)
+        if path.exists() and not again:
+            found[year] = path
+            continue
+        if _pdf_or_none(MONTHLY_URL.format(yy=year % 100), path) is not None or path.exists():
+            found[year] = path
+    return found
+
+
+def policy(cache: pathlib.Path = DEFAULT_CACHE) -> pathlib.Path:
+    """The CTF asset allocation policy, downloaded again on every run."""
+    path = cache / POLICY_FILE
+    if _pdf_or_none(POLICY_URL, path) is None and not path.exists():
+        raise RuntimeError("the WSIB allocation policy could not be downloaded")
+    return path
 
 
 def oregon_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False, first: pd.Timestamp = OREGON_FIRST_QUARTER) -> dict[pd.Timestamp, pathlib.Path]:
@@ -147,13 +191,27 @@ def oregon_reports(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False, f
     return found
 
 
-def cached_wsib_reports(cache: pathlib.Path = DEFAULT_CACHE) -> dict[pd.Timestamp, pathlib.Path]:
-    """The WSIB reports already in the cache, by quarter, read from the
-    file names (ir<mmddyy>.pdf)."""
+def _cached(folder: pathlib.Path, pattern: str, stem: str) -> dict[pd.Timestamp, pathlib.Path]:
     found = {}
-    for path in (cache / "wsib").glob("ir*.pdf"):
-        if re.fullmatch(r"ir\d{6}", path.stem):
-            found[pd.to_datetime(path.stem[2:], format="%m%d%y")] = path
+    for path in folder.glob(pattern):
+        if re.fullmatch(stem + r"\d{6}", path.stem):
+            found[pd.to_datetime(path.stem[len(stem):], format="%m%d%y")] = path
+    return dict(sorted(found.items()))
+
+
+def cached_quarterly_reports(cache: pathlib.Path = DEFAULT_CACHE) -> dict[pd.Timestamp, pathlib.Path]:
+    return _cached(cache / "wsib", "qr*.pdf", "qr")
+
+
+def cached_wsib_reports(cache: pathlib.Path = DEFAULT_CACHE) -> dict[pd.Timestamp, pathlib.Path]:
+    return _cached(cache / "wsib", "ir*.pdf", "ir")
+
+
+def cached_monthly_reports(cache: pathlib.Path = DEFAULT_CACHE) -> dict[int, pathlib.Path]:
+    found = {}
+    for path in (cache / "wsib").glob("dbp*.pdf"):
+        if re.fullmatch(r"dbp\d{2}", path.stem):
+            found[2000 + int(path.stem[3:])] = path
     return dict(sorted(found.items()))
 
 
@@ -167,35 +225,15 @@ def cached_oregon_reports(cache: pathlib.Path = DEFAULT_CACHE) -> dict[pd.Timest
     return dict(sorted(found.items()))
 
 
-def ecb_series(flow: str, key: str, path: pathlib.Path, start: str = PRICE_START, refresh: bool = False) -> str:
-    return fetch(ECB_URL.format(flow=flow, key=key, start=start[:7]), path, refresh).decode("utf-8")
-
-
-def fx_rates(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> str:
-    """ECB reference rates, US dollars per euro, daily, as CSV text."""
-    return ecb_series(FX_FLOW, FX_KEY, cache / FX_FILE, refresh=refresh)
-
-
-def deposit_rate(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> str:
-    """ECB deposit facility rate, percent, daily, as CSV text."""
-    return ecb_series(DFR_FLOW, DFR_KEY, cache / DFR_FILE, refresh=refresh)
-
-
-def tbill_rate(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> str:
-    """Three-month US Treasury bill rate, monthly average, percent, as CSV text."""
-    return fetch(FRED_URL.format(series=TBILL_SERIES), cache / TBILL_FILE, refresh).decode("utf-8")
-
-
-def prices(tickers=TICKERS, start: str = PRICE_START, end: str | None = None, cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False) -> dict[str, pd.DataFrame]:
-    """Daily Close and Adj Close for each ticker from Yahoo Finance.
-
-    Each ticker is cached as data/cache/prices/<ticker>.csv. Tickers are
-    downloaded one at a time, because yfinance's threaded download can fail
-    on its own timezone cache. end is exclusive, as in yfinance.
-    """
+def prices(tickers=TICKERS, start: str = PRICE_START, end: str | None = None, cache: pathlib.Path = DEFAULT_CACHE,
+           refresh: bool = True) -> dict[str, pd.DataFrame]:
+    """Daily Close and Adj Close for each ticker from Yahoo Finance, saved as
+    data/cache/prices/<ticker>.csv. Tickers are downloaded one at a time,
+    because yfinance's threaded download can fail on its own timezone cache.
+    end is exclusive, as in yfinance."""
     import yfinance as yf
 
-    end = end or dt.date.today().isoformat()
+    end = end or (dt.date.today() + dt.timedelta(days=1)).isoformat()
     out = {}
     for ticker in tickers:
         path = cache / price_file(ticker)
@@ -207,7 +245,7 @@ def prices(tickers=TICKERS, start: str = PRICE_START, end: str | None = None, ca
             raise RuntimeError(f"Yahoo Finance returned no prices for {ticker}")
         if isinstance(frame.columns, pd.MultiIndex):
             frame.columns = frame.columns.get_level_values(0)
-        frame = frame[["Close", "Adj Close"]]
+        frame = frame[["Close", "Adj Close"]].dropna()
         frame.index.name = "Date"
         path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_csv(path)
@@ -228,33 +266,40 @@ def download_all(cache: pathlib.Path = DEFAULT_CACHE, refresh: bool = False, log
             failed.append(f"{name}: {err}")
             log(f"{name}: failed ({err})")
 
-    def wsib():
-        reports = wsib_reports(cache, refresh)
-        if not reports:
+    def span(found: dict, name: str):
+        if not found:
             raise RuntimeError("no reports found")
-        quarters = sorted(reports)
-        log(f"WSIB: {len(reports)} quarterly reports, {quarters[0]:%b %Y} to {quarters[-1]:%b %Y}")
+        keys = sorted(found)
+        log(f"{name}: {len(found)} reports, {keys[0]:%b %Y} to {keys[-1]:%b %Y}")
+
+    def quarterly():
+        span(quarterly_reports(cache, refresh), "WSIB quarterly")
+
+    def monthly():
+        found = monthly_reports(cache, refresh)
+        if not found:
+            raise RuntimeError("no monthly reports found")
+        log(f"WSIB monthly market values: {min(found)} to {max(found)}")
+
+    def rules():
+        policy(cache)
+        log("WSIB allocation policy saved")
+
+    def private():
+        span(wsib_reports(cache, refresh), "WSIB private equity")
 
     def oregon():
-        reports = oregon_reports(cache, refresh)
-        if not reports:
-            raise RuntimeError("no reports found")
-        quarters = sorted(reports)
-        log(f"Oregon: {len(reports)} quarterly reports, {quarters[0]:%b %Y} to {quarters[-1]:%b %Y}")
-
-    def rates():
-        fx_rates(cache, refresh)
-        deposit_rate(cache, refresh)
-        tbill_rate(cache, refresh)
-        log("ECB exchange rates, ECB deposit rate and US T-bill rates saved")
+        span(oregon_reports(cache, refresh), "Oregon private equity")
 
     def yahoo():
-        prices(cache=cache, refresh=refresh)
+        prices(cache=cache)
         log(f"Yahoo Finance: {len(TICKERS)} price histories saved")
 
-    attempt("WSIB", wsib)
+    attempt("WSIB quarterly", quarterly)
+    attempt("WSIB monthly", monthly)
+    attempt("WSIB policy", rules)
+    attempt("WSIB private equity", private)
     attempt("Oregon", oregon)
-    attempt("Rates", rates)
     attempt("Yahoo Finance", yahoo)
     if failed:
         raise RuntimeError("some downloads failed:\n  " + "\n  ".join(failed))

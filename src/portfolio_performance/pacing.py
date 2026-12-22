@@ -9,19 +9,16 @@ Takahashi-Alexander model, one commitment CC, in years t = 1, 2, ...
     fund's life, B the bow that sets how late distributions come and Y a
     floor on the distribution rate.
 
-Pacing
-    A fund commits the same share k of its total assets to new private
-    equity funds every year. Public assets earn a steady return, pay the
-    contributions and receive the distributions. k is solved so that private
-    equity settles at its target share of the fund; the path shows how long
-    it takes to get there. Solving k to reach the target in an early year
-    instead overshoots later, because the early vintages keep drawing and
-    growing after it.
+The model is fitted to WSIB's own funds and then asked one question about
+the year ahead: how much will the funds in the latest report call and
+distribute? It is first tested the same way on a year that has already
+happened, fitted only on the reports before it.
 
 Denominator effect
     When public markets fall, private equity becomes a bigger share of the
-    fund without anyone buying it, because its value falls less (and later)
-    in the reported numbers.
+    fund without anyone buying it, because its value falls less, and later,
+    in the reported numbers. pe_weights and fiscal_years show what that did
+    to WSIB's own fund in 2022.
 
 Source: Takahashi, D. and Alexander, S. (2002), "Illiquid Alternative Asset
 Fund Modeling", Journal of Portfolio Management 28(2).
@@ -33,7 +30,6 @@ import dataclasses
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import brentq
 
 
 @dataclasses.dataclass(frozen=True)
@@ -81,80 +77,6 @@ def project_program(commitments: dict[int, float], p: Params, years: int) -> pd.
     return total
 
 
-@dataclasses.dataclass(frozen=True)
-class Fund:
-    """A pension fund that is building a private equity program."""
-
-    assets: float
-    target: float
-    public_return: float = 0.06
-    years: int = 15
-
-
-def simulate(fund: Fund, share: float, p: Params, shock_year: int | None = None, shock: float = 0.0,
-             pe_shock: float = 0.0, pause_years: int = 0) -> pd.DataFrame:
-    """Year by year: at the start of each year the fund commits `share` of
-    its total assets; every vintage then follows the model, and public
-    assets earn `public_return`, pay the contributions and receive the
-    distributions. At the end of `shock_year`, public assets fall by
-    `shock` and private equity NAV by `pe_shock`, and the fund then makes
-    no new commitments for `pause_years` years."""
-    def share_in(year: int) -> float:
-        paused = shock_year is not None and shock_year < year <= shock_year + pause_years
-        return 0.0 if paused else share
-    public = fund.assets
-    vintages: list[dict] = []
-    rows = []
-    for year in range(1, fund.years + 1):
-        total = public + sum(v["nav"] for v in vintages)
-        commitment = share_in(year) * total
-        vintages.append({"commitment": commitment, "paid_in": 0.0, "nav": 0.0, "age": 0})
-        contributions = distributions = 0.0
-        for v in vintages:
-            v["age"] += 1
-            rate = p.contribution_rates[min(v["age"] - 1, len(p.contribution_rates) - 1)]
-            contribution = rate * (v["commitment"] - v["paid_in"])
-            grown = v["nav"] * (1 + p.growth)
-            distribution = distribution_rate(v["age"], p) * grown
-            v["nav"] = grown + contribution - distribution
-            v["paid_in"] += contribution
-            contributions += contribution
-            distributions += distribution
-        public = public * (1 + fund.public_return) - contributions + distributions
-        if shock_year is not None and year == shock_year:
-            public *= 1 - shock
-            for v in vintages:
-                v["nav"] *= 1 - pe_shock
-        nav = sum(v["nav"] for v in vintages)
-        unfunded = sum(v["commitment"] - v["paid_in"] for v in vintages)
-        total = public + nav
-        rows.append({"year": year, "commitment": commitment, "contribution": contributions, "distribution": distributions,
-                     "pe_nav": nav, "unfunded": unfunded, "public": public, "total": total, "pe_share": nav / total,
-                     "unfunded_share": unfunded / total})
-    return pd.DataFrame(rows).set_index("year")
-
-
-def solve_share(fund: Fund, p: Params, reach_year: int | None = None) -> float:
-    """The yearly commitment, as a share of total assets, that puts private
-    equity at its target share of the fund in `reach_year` (default: the
-    last year simulated, where the program has settled)."""
-    year = reach_year or fund.years
-
-    def gap(share: float) -> float:
-        return float(simulate(fund, share, p).loc[year, "pe_share"]) - fund.target
-
-    return float(brentq(gap, 1e-6, 0.9, xtol=1e-10))
-
-
-def first_year_at(path: pd.DataFrame, target: float, tolerance: float = 0.005, after: int = 0, from_above: bool = False) -> int | None:
-    """The first year after `after` when private equity reaches its target:
-    within `tolerance` below it on the way up, or within `tolerance` above
-    it on the way down after a fall in public markets."""
-    later = path.loc[after + 1:, "pe_share"]
-    near = later.index[later <= target + tolerance] if from_above else later.index[later >= target - tolerance]
-    return int(near[0]) if len(near) else None
-
-
 # ---------------------------------------------------------------------------
 # Fitting the model to reported funds
 
@@ -197,3 +119,148 @@ def fit(observed: pd.DataFrame) -> Params:
     result = minimize(loss, start, method="L-BFGS-B", bounds=bounds)
     x = result.x
     return Params(contribution_rates=(float(x[0]), float(x[1])), growth=float(x[3]), life=float(x[4]), bow=float(x[2]))
+
+
+# ---------------------------------------------------------------------------
+# WSIB's private equity weight
+
+RANGE = 0.05  # the policy's range around the private equity target, both policies
+
+
+def _annual(annual: pd.DataFrame, item: str, date) -> float:
+    rows = annual[(annual["item"] == item) & (pd.to_datetime(annual["date"]) == pd.Timestamp(date))]
+    if rows.empty:
+        raise ValueError(f"the annual reference has no {item} for {pd.Timestamp(date):%Y-%m-%d}")
+    value = float(rows["value"].iloc[0])
+    return value * 1e6 if rows["unit"].iloc[0] == "usd_m" else value
+
+
+def june_values(annual: pd.DataFrame) -> pd.DataFrame:
+    """Private equity and the whole CTF at each June 30 in the annual
+    reports, from the audited statements. June 2021 is not in a statement
+    the reports give; its private equity is June 2022's less the change the
+    FY2022 report states."""
+    rows = []
+    for year in (2022, 2023):
+        june = pd.Timestamp(year=year, month=6, day=30)
+        rows.append({"date": june, "private_equity": _annual(annual, "ctf_private_equity", june),
+                     "fund": _annual(annual, "ctf_position", june)})
+    first = pd.Timestamp("2021-06-30")
+    rows.insert(0, {"date": first,
+                    "private_equity": rows[0]["private_equity"] - _annual(annual, "private_equity_change_from_year_before", "2022-06-30"),
+                    "fund": _annual(annual, "ctf_position", first)})
+    out = pd.DataFrame(rows).set_index("date")
+    out["weight"] = out["private_equity"] / out["fund"]
+    out["basis"] = "annual report (audited)"
+    return out
+
+
+def pe_weights(weights: pd.Series, values: pd.Series, annual: pd.DataFrame, targets) -> pd.DataFrame:
+    """Private equity's share of the CTF at each June 30 from 2021 to 2023
+    and at each quarter end in the quarterly reports, with the target in
+    force and the policy range around it.
+
+    The two sources value private markets differently. The audited June
+    figures carry valuations as of June 30; the quarterly reports carry the
+    latest valuation known plus cash flows, which for June is usually
+    March's."""
+    out = june_values(annual)[["weight", "basis"]]
+    quarterly = pd.DataFrame({"weight": weights, "basis": "quarterly report"})
+    out = pd.concat([out, quarterly])
+    def target(date):
+        try:
+            return float(targets(date)["Private Equity"])
+        except ValueError:  # before the April 2022 policy, whose targets the reports give
+            return np.nan
+
+    out["target"] = [target(d) for d in out.index]
+    out["low"], out["high"] = out["target"] - RANGE, out["target"] + RANGE
+    out.index.name = "date"
+    return out.join(values.rename("fund"))
+
+
+def fiscal_years(annual: pd.DataFrame) -> pd.DataFrame:
+    """What happened to private equity's weight in the years to June 2022
+    and June 2023. The weight it would have drifted to with no money moving,
+    w (1 + r_pe) / (1 + r_fund), against where it ended, and the money WSIB
+    moved between asset classes. Returns are WSIB's: private markets for the
+    year to March, a quarter behind."""
+    weights = june_values(annual)["weight"]
+    rows = []
+    for year in (2022, 2023):
+        june = pd.Timestamp(year=year, month=6, day=30)
+        start = weights.loc[pd.Timestamp(year=year - 1, month=6, day=30)]
+        r_pe = _annual(annual, "return_private_equity", june)
+        r_fund = _annual(annual, "return_total", june)
+        rows.append({
+            "year": year, "start_weight": start, "end_weight": weights.loc[june],
+            "pe_return": r_pe, "public_equity_return": _annual(annual, "return_public_equity", june),
+            "fixed_income_return": _annual(annual, "return_fixed_income", june), "fund_return": r_fund,
+            "drift_weight": start * (1 + r_pe) / (1 + r_fund),
+            "moved_out_of_public_equity": -_annual(annual, "transfers_public_equity", june),
+            "moved_into_fixed_income": _annual(annual, "transfers_fixed_income", june),
+            "moved_into_alternatives": _annual(annual, "transfers_alternatives", june),
+            "net_withdrawn": -_annual(annual, "net_withdrawn", june),
+        })
+    return pd.DataFrame(rows).set_index("year")
+
+
+# ---------------------------------------------------------------------------
+# The model's year ahead, and a test of it on a year already reported
+
+def year_of_life(age_years: pd.Series) -> pd.Series:
+    """A fund 2.3 years old is in year 3 of its life."""
+    return np.floor(age_years).astype(int) + 1
+
+
+def forecast_year(funds: pd.DataFrame, p: Params) -> pd.DataFrame:
+    """Each fund's calls and distributions over the next year under the
+    model: the contribution rate of its year of life times what is left to
+    call, and the distribution rate times its NAV grown for a year. funds
+    needs the quarter, initial_date, unfunded and nav of each fund."""
+    age = (pd.to_datetime(funds["quarter"]) - pd.to_datetime(funds["initial_date"])).dt.days / 365.25
+    # A fund with no investment date yet has called nothing: it is in its first year.
+    t = year_of_life(age.fillna(0).clip(lower=0))
+    rates = np.array(p.contribution_rates)
+    rc = rates[np.minimum(t.to_numpy() - 1, len(rates) - 1)]
+    rd = np.array([distribution_rate(int(x), p) for x in t])
+    out = funds.copy()
+    out["calls"] = rc * funds["unfunded"].clip(lower=0).to_numpy()
+    out["distributions"] = rd * funds["nav"].clip(lower=0).to_numpy() * (1 + p.growth)
+    return out
+
+
+def model_check(panel: pd.DataFrame, cutoff=None) -> dict:
+    """Fits the model on the reports up to `cutoff` (a year before the last
+    report by default) and compares what it expected the funds then held to
+    call and distribute over the next four quarters with what the reports
+    show they did."""
+    panel = panel.copy()
+    panel["quarter"] = pd.to_datetime(panel["quarter"])
+    last = panel["quarter"].max()
+    cutoff = pd.Timestamp(cutoff) if cutoff is not None else last - pd.offsets.QuarterEnd(4)
+    end = cutoff + pd.offsets.QuarterEnd(4)
+    if end > last:
+        raise ValueError(f"the reports stop at {last:%b %Y}, before {end:%b %Y}")
+    params = fit(profile(panel[panel["quarter"] <= cutoff]))
+    start = panel[panel["quarter"] == cutoff]
+    later = panel[panel["quarter"] == end].set_index("fund")
+    expected = forecast_year(start, params)
+    common = start["fund"].isin(later.index)
+    actual_calls = float((later.loc[start.loc[common, "fund"], "paid_in"].to_numpy() - start.loc[common, "paid_in"].to_numpy()).clip(min=0).sum())
+    actual_dist = float((later.loc[start.loc[common, "fund"], "distributed"].to_numpy() - start.loc[common, "distributed"].to_numpy()).clip(min=0).sum())
+    return {"cutoff": cutoff, "end": end, "params": params, "funds": int(len(start)), "matched": int(common.sum()),
+            "expected_calls": float(expected.loc[common, "calls"].sum()), "actual_calls": actual_calls,
+            "expected_distributions": float(expected.loc[common, "distributions"].sum()), "actual_distributions": actual_dist}
+
+
+def year_ahead(panel: pd.DataFrame, params: Params) -> dict:
+    """The model's calls and distributions over the year after the latest
+    report, for the funds in it."""
+    panel = panel.copy()
+    panel["quarter"] = pd.to_datetime(panel["quarter"])
+    last = panel["quarter"].max()
+    funds = panel[panel["quarter"] == last]
+    expected = forecast_year(funds, params)
+    return {"as_of": last, "funds": int(len(funds)), "nav": float(funds["nav"].sum()), "unfunded": float(funds["unfunded"].sum()),
+            "calls": float(expected["calls"].sum()), "distributions": float(expected["distributions"].sum())}

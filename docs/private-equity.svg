@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808" height="396" viewBox="0 0 808 396" role="img" aria-label="Private equity&#x27;s share of the CTF, against the policy target and range">
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.title { font-size: 15px; font-weight: 600; fill: #0b0b0b; }
+.legend-text { font-size: 13px; fill: #52514e; }
+.chart text { font-size: 12px; }
+.chart .axis { fill: #52514e; }
+.chart .value { fill: #0b0b0b; }
+.chart .grid { stroke: #ecebe7; stroke-width: 1; }
+.chart .base { stroke: #c9c5b9; stroke-width: 1; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="38" class="title">Private equity&#x27;s share of the CTF, against the policy target and range</text>
+<line x1="24.0" x2="42.0" y1="63" y2="63" stroke="#2a78d6" stroke-width="2.5"/>
+<text x="48.0" y="67" class="legend-text">Private equity&#x27;s share</text>
+<line x1="221.8" x2="239.8" y1="63" y2="63" stroke="#9a998f" stroke-width="2.5" stroke-dasharray="4 3"/>
+<text x="245.8" y="67" class="legend-text">Policy target</text>
+<rect x="357.5" y="57" width="12" height="12" rx="3" fill="#dfeaf7"/>
+<text x="375.5" y="67" class="legend-text">Five points either side</text>
+<svg x="24" y="76" width="760" height="300" viewBox="0 0 760 300" class="chart" overflow="visible">
+<line x1="48" x2="668" y1="268.0" y2="268.0" class="grid"/>
+<text x="40" y="272.0" class="axis" text-anchor="end">15%</text>
+<line x1="48" x2="668" y1="203.5" y2="203.5" class="grid"/>
+<text x="40" y="207.5" class="axis" text-anchor="end">20%</text>
+<line x1="48" x2="668" y1="139.0" y2="139.0" class="grid"/>
+<text x="40" y="143.0" class="axis" text-anchor="end">25%</text>
+<line x1="48" x2="668" y1="74.5" y2="74.5" class="grid"/>
+<text x="40" y="78.5" class="axis" text-anchor="end">30%</text>
+<line x1="48" x2="668" y1="10.0" y2="10.0" class="grid"/>
+<text x="40" y="14.0" class="axis" text-anchor="end">35%</text>
+<text x="82.1" y="292" class="axis" text-anchor="middle">2021</text>
+<text x="151.0" y="292" class="axis" text-anchor="middle">2022</text>
+<line x1="116.8" x2="116.8" y1="268" y2="273" class="base"/>
+<text x="219.8" y="292" class="axis" text-anchor="middle">2023</text>
+<line x1="185.7" x2="185.7" y1="268" y2="273" class="base"/>
+<text x="288.9" y="292" class="axis" text-anchor="middle">2024</text>
+<line x1="254.5" x2="254.5" y1="268" y2="273" class="base"/>
+<text x="357.7" y="292" class="axis" text-anchor="middle">2025</text>
+<line x1="323.6" x2="323.6" y1="268" y2="273" class="base"/>
+<text x="426.6" y="292" class="axis" text-anchor="middle">2026</text>
+<line x1="392.4" x2="392.4" y1="268" y2="273" class="base"/>
+<text x="495.4" y="292" class="axis" text-anchor="middle">2027</text>
+<line x1="461.3" x2="461.3" y1="268" y2="273" class="base"/>
+<text x="564.4" y="292" class="axis" text-anchor="middle">2028</text>
+<line x1="530.1" x2="530.1" y1="268" y2="273" class="base"/>
+<text x="633.3" y="292" class="axis" text-anchor="middle">2029</text>
+<line x1="599.2" x2="599.2" y1="268" y2="273" class="base"/>
+<polygon points="116.8,61.6 185.7,61.6 185.7,68.0 254.5,68.0 254.5,70.6 323.6,70.6 323.6,74.5 389.8,74.5 389.8,48.7 461.3,48.7 461.3,61.6 530.1,61.6 530.1,81.0 599.2,81.0 599.2,100.3 668.0,100.3 668.0,229.3 599.2,229.3 599.2,209.9 530.1,209.9 530.1,190.6 461.3,190.6 461.3,177.7 389.8,177.7 389.8,203.5 323.6,203.5 323.6,199.6 254.5,199.6 254.5,197.0 185.7,197.0 185.7,190.6 116.8,190.6" fill="#dfeaf7"/>
+<polyline points="116.8,126.1 185.7,126.1 185.7,132.5 254.5,132.5 254.5,135.1 323.6,135.1 323.6,139.0 389.8,139.0 389.8,113.2 461.3,113.2 461.3,126.1 530.1,126.1 530.1,145.4 599.2,145.4 599.2,164.8 668.0,164.8" fill="none" stroke="#9a998f" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="676.0" y="168.8" class="axis">Target 23%</text>
+<polyline points="82.0,103.0 150.8,100.1 219.6,85.9 271.5,87.2 288.7,93.5 306.0,96.0 323.4,88.8 340.4,85.0 357.5,94.1 374.9,99.0 392.2,101.7 409.2,94.4 426.4,114.3 443.7,106.1" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="82.0" cy="103.0" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="150.8" cy="100.1" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="219.6" cy="85.9" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="271.5" cy="87.2" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="288.7" cy="93.5" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="306.0" cy="96.0" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="323.4" cy="88.8" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="340.4" cy="85.0" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="357.5" cy="94.1" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="374.9" cy="99.0" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="392.2" cy="101.7" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="409.2" cy="94.4" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="426.4" cy="114.3" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<circle cx="443.7" cy="106.1" r="4" fill="#2a78d6" stroke="#ffffff" stroke-width="2"/>
+<text x="443.7" y="94.1" class="value" text-anchor="middle">27.6%</text>
+</svg></svg>

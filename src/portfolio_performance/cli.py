@@ -1,7 +1,7 @@
 """Command line interface.
 
     portfolio-performance download          fetch every source into data/cache
-    portfolio-performance run --sample      write the quarterly review from data/sample
+    portfolio-performance run --sample      write the review from data/sample
     portfolio-performance run               write it from the downloads in data/cache
 """
 
@@ -25,18 +25,22 @@ def cmd_download(args) -> int:
 
 def cmd_run(args) -> int:
     from . import data, pipeline
-    from .report import pct, write_outputs
+    from .report import pct, summary, usd_bn, write_outputs
 
     dataset = data.load_sample(args.sample_dir) if args.sample else data.build_dataset(args.cache)
     review = pipeline.run(dataset)
     path = write_outputs(review, args.out)
-    perf = review.performance
-    print(f"Quarterly review to {review.as_of:%Y-%m-%d}.")
-    print(f"Total fund {pct(perf.loc['Total fund', 'inception'])} a year since inception, policy benchmark "
-          f"{pct(perf.loc['Policy benchmark', 'inception'])}.")
-    longest = review.program.horizons.iloc[-1]
-    print(f"Private equity, {longest['start']:%Y-%m-%d} to {longest['end']:%Y-%m-%d}: IRR {pct(longest['irr'])}, "
-          f"Kaplan-Schoar PME {longest['ks_pme']:.2f}.")
+    s = summary(review)
+    r, e, pe = s["returns"], s["estimate"], s["private_equity"]
+    print(f"Quarterly review to {s['as_of']}, estimate to {e['date']}.")
+    print(f"Last year: fund {pct(r['fund']['1y'], 2)}, passive benchmark {pct(r['passive']['1y'], 2)}, "
+          f"IVA benchmark {pct(r['iva']['1y'], 2)}.")
+    print(f"Estimated value on {e['date']}: {usd_bn(e['value'])}, {pct(e['change'], 2, sign=True)} since {e['base']} "
+          f"(an estimate; private markets held at their last values).")
+    print(f"Private equity: {pct(pe['weight'])} of the fund, target {pct(pe['target'], 0)}; "
+          f"PME {pe['pme']:.2f} from {pe['pme_start']} to {pe['pme_end']}.")
+    for note in review.notes:
+        print(f"Note: {note}")
     print(f"Report: {path}")
     return EXIT_OK
 
@@ -54,7 +58,7 @@ def main(argv=None) -> int:
     dl.add_argument("--refresh", action="store_true", help="download again even if the files are cached")
     dl.set_defaults(func=cmd_download)
 
-    rn = sub.add_parser("run", help="write the quarterly review")
+    rn = sub.add_parser("run", help="write the review")
     rn.add_argument("--sample", action="store_true", help="use data/sample and no network")
     rn.add_argument("--sample-dir", type=pathlib.Path, default=SAMPLE_DIR, help=argparse.SUPPRESS)
     rn.add_argument("--cache", type=pathlib.Path, default=pathlib.Path("data/cache"), help=cache_help)

@@ -1,7 +1,8 @@
 """Risk and relative performance statistics from periodic returns.
 
-All inputs are simple returns for equal periods (monthly here), with
-`per_year` periods in a year. Statistics are annualized as below.
+All inputs are simple returns for equal periods, with `per_year` periods in
+a year (4 for the quarterly returns in WSIB's reports). Statistics are
+annualized as below.
 
     annualized return    prod(1 + r)^(per_year / n) - 1
     volatility           sample standard deviation * sqrt(per_year)

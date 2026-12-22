@@ -38,11 +38,13 @@ def legend(items: list[tuple[str, str]], dashed: tuple[str, ...] = ()) -> str:
 
 def line_chart(series: dict[str, tuple[pd.Series, str]], chart_id: str, fmt, x_label=None, height: int = 280,
                baseline: float | None = None, dashed: tuple[str, ...] = (), band: tuple[pd.Series, pd.Series, str] | None = None,
-               hover_label=None, end_labels: bool = True) -> str:
+               hover_label=None, end_labels: bool = True, by_date: bool = False, markers: tuple[str, ...] = ()) -> str:
     """Lines over a shared index, with a hover crosshair and, unless
     end_labels is off, the last value at each line's end. x_label(value)
     gives the axis label for an index value, or None to leave it out. band
-    is an optional (low, high, color) area."""
+    is an optional (low, high, color) area. With by_date, points sit at
+    their dates rather than evenly spaced, and series named in markers
+    get a dot at every point."""
     pad_l, pad_r, pad_t, pad_b = 56, 110, 16, 32
     index = next(iter(series.values()))[0].index
     values = {k: v.reindex(index).to_numpy(dtype=float) for k, (v, _) in series.items()}
@@ -56,8 +58,14 @@ def line_chart(series: dict[str, tuple[pd.Series, str]], chart_id: str, fmt, x_l
     plot_w, plot_h = W - pad_l - pad_r, height - pad_t - pad_b
     n = len(index)
 
+    if by_date:
+        span = max((index[-1] - index[0]).days, 1)
+        where = [pad_l + plot_w * (d - index[0]).days / span for d in index]
+    else:
+        where = [pad_l + plot_w * i / max(n - 1, 1) for i in range(n)]
+
     def x(i):
-        return pad_l + plot_w * i / max(n - 1, 1)
+        return where[i]
 
     def y(v):
         return pad_t + plot_h * (1 - (v - lo) / (hi - lo))
@@ -82,6 +90,9 @@ def line_chart(series: dict[str, tuple[pd.Series, str]], chart_id: str, fmt, x_l
         points = " ".join(f"{x(i):.1f},{y(val):.1f}" for i, val in enumerate(v) if not math.isnan(val))
         dash = ' stroke-dasharray="5 4"' if name in dashed else ""
         parts.append(f'<polyline points="{points}" class="line" style="stroke:var({colors[name]})"{dash}/>')
+        if name in markers:
+            parts += [f'<circle cx="{x(i):.1f}" cy="{y(val):.1f}" r="3.5" class="dot" style="fill:var({colors[name]})"/>'
+                      for i, val in enumerate(v) if not math.isnan(val)]
         last = next((i for i in range(n - 1, -1, -1) if not math.isnan(v[i])), None)
         if last is not None and name not in dashed and end_labels:
             ends.append([y(v[last]), name, v[last], last])
@@ -96,7 +107,7 @@ def line_chart(series: dict[str, tuple[pd.Series, str]], chart_id: str, fmt, x_l
             parts.append(f'<polyline points="{x(i) + 6:.1f},{y(val):.1f} {x(n - 1) + 10:.1f},{yy:.1f} {x(n - 1) + 13:.1f},{yy:.1f}" class="leader" style="stroke:var({colors[name]})"/>')
         parts.append(f'<text x="{x(n - 1) + (16 if nudged else 8):.1f}" y="{yy + 4:.1f}" class="direct">{esc(fmt(val))}</text>')
     payload = {
-        "x0": pad_l, "w": plot_w,
+        "x0": pad_l, "w": plot_w, "xs": [round(v, 1) for v in where],
         "dates": [hover_label(d) if hover_label else str(d) for d in index],
         "series": [{"name": k, "color": colors[k], "values": ["" if math.isnan(val) else fmt(val) for val in v]} for k, v in values.items()],
     }
@@ -106,9 +117,10 @@ def line_chart(series: dict[str, tuple[pd.Series, str]], chart_id: str, fmt, x_l
     return "\n".join(parts)
 
 
-def waterfall(steps: list[tuple[str, float]], total_label: str, chart_id: str, fmt) -> str:
+def waterfall(steps: list[tuple[str, float]], total_label: str, chart_id: str, fmt, neutral_first: bool = False) -> str:
     """Horizontal floating bars: each step starts where the last one ended,
-    and a final bar shows the total."""
+    and a final bar shows the total. With neutral_first, the first bar is a
+    starting level and is drawn like the total."""
     left, right, row_h, top_pad = 190, 90, 30, 16
     running, spans = 0.0, []
     for name, value in steps:
@@ -134,7 +146,7 @@ def waterfall(steps: list[tuple[str, float]], total_label: str, chart_id: str, f
         bar_h = row_h - 12
         x0, x1 = sorted((x(a), x(b)))
         is_total = i == len(spans) - 1
-        color = "--ink-2" if is_total else ("--pos" if value >= 0 else "--neg")
+        color = "--ink-2" if is_total or (neutral_first and i == 0) else ("--pos" if value >= 0 else "--neg")
         parts.append(f'<text x="{left - 10}" y="{top + bar_h / 2 + 4:.1f}" class="axis" text-anchor="end">{esc(name)}</text>')
         parts.append(f'<rect x="{x0:.1f}" y="{top}" width="{max(x1 - x0, 1.5):.1f}" height="{bar_h}" rx="3" style="fill:var({color})" data-tip="{esc(name)}: {esc(fmt(value))}"/>')
         parts.append(f'<text x="{x1 + 6:.1f}" y="{top + bar_h / 2 + 4:.1f}" class="value">{esc(fmt(value))}</text>')

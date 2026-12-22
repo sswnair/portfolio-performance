@@ -92,7 +92,7 @@ def test_period_returns_use_the_last_value_in_each_period():
 
 
 def unit_priced_fund():
-    """A made-up fund that deals at its NAV per share.
+    """A worked example: a fund that deals at its NAV per share.
 
     Day 0: 1,000 units at 10.00, worth 10,000.
     Day 1: NAV per share 10.20 (+2%). An investor buys 200 units for 2,040.
